@@ -1,14 +1,27 @@
 CXX ?= g++
-NAME = tsniv2ni
-OBJECTS = tsniv2ni.o
+CXXFLAGS ?= -O2 -Wall -Wextra -std=c++17
+PREFIX ?= /usr/local
 DESTDIR ?=
 
-tsniv2ni: $(OBJECTS)
-	$(CXX) $(LDFLAGS) -o $(NAME) $(OBJECTS)
+NAME = tsniv2ni
+OBJECTS = tsniv2ni.o
+
+.PHONY: all clean install uninstall
+
+all: $(NAME)
+
+$(NAME): $(OBJECTS)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $^
+
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c -o $@ $<
 
 clean:
 	rm -f $(NAME) $(OBJECTS)
 
-install:
-	install -d $(DESTDIR)/usr/bin
-	install -m 755 $(NAME) $(DESTDIR)/usr/bin
+install: $(NAME)
+	install -d $(DESTDIR)$(PREFIX)/bin
+	install -m 755 $(NAME) $(DESTDIR)$(PREFIX)/bin/$(NAME)
+
+uninstall:
+	rm -f $(DESTDIR)$(PREFIX)/bin/$(NAME)

@@ -18,39 +18,46 @@
 
 #include<iostream>
 #include<fstream>
-#include<string.h>
-#include<stdlib.h>
+#include<cstring>
+#include<cstdlib>
+#include<vector>
 
 // using namespace std; fixes problems under Ubuntu 22.04 and 24.04
 
 std::istream* inbuf;
 std::ostream* outbuf;
-int size;
 bool active=false;
 const char fsync0[]="\xff\x07\x3a\xb6";
 const char fsync1[]="\xff\xf8\xc5\x49";
-char* frpd;
+std::vector<char> frpd;
 int count;
 
 void processEti(char* buf, int len, bool isStarting) {
 	if(isStarting) {
-		if(active) {
-			outbuf->write(frpd,6140-count);	
+		if (len <= 0) return;
+		if(active && count < 6140) {
+			outbuf->write(frpd.data(),6140-count);	
 		}
 		active=true;
 		count=0;
 	}
-	count+=len;
 	if(active) {
 		if(isStarting) {
-			if(buf[0]%2==0) {
+			if((static_cast<unsigned char>(buf[0]) & 0x01) == 0) {
 				outbuf->write(fsync0,4);		
 			} else {
 				outbuf->write(fsync1,4);		
 			}
 		}
-		outbuf->write(buf, len);
-
+		int remaining = 6140 - count;
+		if (remaining > 0) {
+			int to_write = (len > remaining) ? remaining : len;
+			outbuf->write(buf, to_write);
+			count += to_write;
+		}
+		if (len > remaining) {
+			std::cerr << "ETI frame overflow, truncating excess bytes" << std::endl;
+		}
 	}
 }
 
@@ -59,20 +66,35 @@ void processEti(char* buf, int len, bool isStarting) {
 int main(int argc, char** argv) {
 	if(argc!=2) {
 		fprintf(stderr,"Usage: %s <pid>\n",argv[0]);
+		return 1;
+	}
+	char* endptr = nullptr;
+	long target_pid = strtol(argv[1], &endptr, 10);
+	if (*argv[1] == '\0' || *endptr != '\0' || target_pid < 0 || target_pid > 8191) {
+		fprintf(stderr, "Error: Invalid PID '%s' (must be 0-8191)\n", argv[1]);
+		return 1;
 	}
 	inbuf = &std::cin;
 	outbuf = &std::cout;
-	size=200;
-	char* packets= new char[size*188];
-	frpd= new char[6140];
-	memset(frpd,0x55,6140);
+	const int size = 200;
+	std::vector<char> packets(size * 188);
+	frpd.assign(6140, 0x55);
 	count=0;
 	while(1) {
-		inbuf->read(packets,size * 188);
-		if(inbuf->fail()) break;
-		unsigned char *p;
+		inbuf->read(packets.data(),size * 188);
+		std::streamsize bytes_read = inbuf->gcount();
+		if (bytes_read <= 0) break;
+		std::streamsize valid_bytes = (bytes_read / 188) * 188;
 		//outbuf->write(packets,size*188);
-		for(int i=0; i<size*188;i+=188) {
+		for(std::streamsize i=0; i<valid_bytes;i+=188) {
+				if (static_cast<unsigned char>(packets[i]) != 0x47) {
+					std::cerr << "Sync byte error at offset " << i << std::endl;
+					continue;
+				}
+				if (static_cast<unsigned char>(packets[i+1]) & 0x80) {
+					std::cerr << "Transport error indicator set" << std::endl;
+					continue;
+				}
 				int start=0;
 				/*if((((packets[i+3])&0xC0))!=0x00) {
 					std::cerr << "encrypted" << std::endl;	
@@ -83,7 +105,7 @@ int main(int argc, char** argv) {
 				pid<<=8;
 				pid|=(unsigned char)(packets[i+2]);
 				
-				if(pid!=atoi(argv[1])) {
+				if(pid != target_pid) {
 					continue;
 
 				}
@@ -101,7 +123,11 @@ int main(int argc, char** argv) {
 					continue; // nur adaption field
 				}
 				if((((packets[i+1])&0x40)>>4)==0x04) { //START INDICATOR
-					start=1;
+					start += 1;
+					if(start > 183) {
+						std::cerr << "wrong AF/pointer" << std::endl;
+						continue;
+					}
 					processEti(&packets[i+4+start],184-start, true);
 				} else {
 					processEti(&packets[i+4+start],184-start, false);
