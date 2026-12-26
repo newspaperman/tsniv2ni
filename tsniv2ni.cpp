@@ -34,13 +34,12 @@ int count;
 
 void processEti(char* buf, int len, bool isStarting) {
 	if(isStarting) {
-		if(active) {
+		if(active && count < 6140) {
 			outbuf->write(frpd,6140-count);	
 		}
 		active=true;
 		count=0;
 	}
-	count+=len;
 	if(active) {
 		if(isStarting) {
 			if(buf[0]%2==0) {
@@ -49,8 +48,15 @@ void processEti(char* buf, int len, bool isStarting) {
 				outbuf->write(fsync1,4);		
 			}
 		}
-		outbuf->write(buf, len);
-
+		int remaining = 6140 - count;
+		if (remaining > 0) {
+			int to_write = (len > remaining) ? remaining : len;
+			outbuf->write(buf, to_write);
+			count += to_write;
+		}
+		if (len > remaining) {
+			std::cerr << "ETI frame overflow, truncating excess bytes" << std::endl;
+		}
 	}
 }
 
