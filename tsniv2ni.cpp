@@ -108,7 +108,11 @@ int main(int argc, char** argv) {
 					continue; // nur adaption field
 				}
 				if((((packets[i+1])&0x40)>>4)==0x04) { //START INDICATOR
-					start=1;
+					start += 1;
+					if(start > 183) {
+						std::cerr << "wrong AF/pointer" << std::endl;
+						continue;
+					}
 					processEti(&packets[i+4+start],184-start, true);
 				} else {
 					processEti(&packets[i+4+start],184-start, false);
