@@ -82,10 +82,12 @@ int main(int argc, char** argv) {
 	count=0;
 	while(1) {
 		inbuf->read(packets,size * 188);
-		if(inbuf->fail()) break;
+		std::streamsize bytes_read = inbuf->gcount();
+		if (bytes_read <= 0) break;
+		std::streamsize valid_bytes = (bytes_read / 188) * 188;
 		unsigned char *p;
 		//outbuf->write(packets,size*188);
-		for(int i=0; i<size*188;i+=188) {
+		for(std::streamsize i=0; i<valid_bytes;i+=188) {
 				if (static_cast<unsigned char>(packets[i]) != 0x47) {
 					std::cerr << "Sync byte error at offset " << i << std::endl;
 					continue;
