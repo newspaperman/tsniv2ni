@@ -59,6 +59,13 @@ void processEti(char* buf, int len, bool isStarting) {
 int main(int argc, char** argv) {
 	if(argc!=2) {
 		fprintf(stderr,"Usage: %s <pid>\n",argv[0]);
+		return 1;
+	}
+	char* endptr = nullptr;
+	long target_pid = strtol(argv[1], &endptr, 10);
+	if (*argv[1] == '\0' || *endptr != '\0' || target_pid < 0 || target_pid > 8191) {
+		fprintf(stderr, "Error: Invalid PID '%s' (must be 0-8191)\n", argv[1]);
+		return 1;
 	}
 	inbuf = &std::cin;
 	outbuf = &std::cout;
@@ -83,7 +90,7 @@ int main(int argc, char** argv) {
 				pid<<=8;
 				pid|=(unsigned char)(packets[i+2]);
 				
-				if(pid!=atoi(argv[1])) {
+				if(pid != target_pid) {
 					continue;
 
 				}
