@@ -18,24 +18,24 @@
 
 #include<iostream>
 #include<fstream>
-#include<string.h>
-#include<stdlib.h>
+#include<cstring>
+#include<cstdlib>
+#include<vector>
 
 // using namespace std; fixes problems under Ubuntu 22.04 and 24.04
 
 std::istream* inbuf;
 std::ostream* outbuf;
-int size;
 bool active=false;
 const char fsync0[]="\xff\x07\x3a\xb6";
 const char fsync1[]="\xff\xf8\xc5\x49";
-char* frpd;
+std::vector<char> frpd;
 int count;
 
 void processEti(char* buf, int len, bool isStarting) {
 	if(isStarting) {
 		if(active && count < 6140) {
-			outbuf->write(frpd,6140-count);	
+			outbuf->write(frpd.data(),6140-count);	
 		}
 		active=true;
 		count=0;
@@ -75,17 +75,15 @@ int main(int argc, char** argv) {
 	}
 	inbuf = &std::cin;
 	outbuf = &std::cout;
-	size=200;
-	char* packets= new char[size*188];
-	frpd= new char[6140];
-	memset(frpd,0x55,6140);
+	const int size = 200;
+	std::vector<char> packets(size * 188);
+	frpd.assign(6140, 0x55);
 	count=0;
 	while(1) {
-		inbuf->read(packets,size * 188);
+		inbuf->read(packets.data(),size * 188);
 		std::streamsize bytes_read = inbuf->gcount();
 		if (bytes_read <= 0) break;
 		std::streamsize valid_bytes = (bytes_read / 188) * 188;
-		unsigned char *p;
 		//outbuf->write(packets,size*188);
 		for(std::streamsize i=0; i<valid_bytes;i+=188) {
 				if (static_cast<unsigned char>(packets[i]) != 0x47) {
