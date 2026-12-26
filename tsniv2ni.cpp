@@ -34,6 +34,7 @@ int count;
 
 void processEti(char* buf, int len, bool isStarting) {
 	if(isStarting) {
+		if (len <= 0) return;
 		if(active && count < 6140) {
 			outbuf->write(frpd.data(),6140-count);	
 		}
@@ -42,7 +43,7 @@ void processEti(char* buf, int len, bool isStarting) {
 	}
 	if(active) {
 		if(isStarting) {
-			if(buf[0]%2==0) {
+			if((static_cast<unsigned char>(buf[0]) & 0x01) == 0) {
 				outbuf->write(fsync0,4);		
 			} else {
 				outbuf->write(fsync1,4);		
