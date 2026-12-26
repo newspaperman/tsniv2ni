@@ -86,6 +86,14 @@ int main(int argc, char** argv) {
 		unsigned char *p;
 		//outbuf->write(packets,size*188);
 		for(int i=0; i<size*188;i+=188) {
+				if (static_cast<unsigned char>(packets[i]) != 0x47) {
+					std::cerr << "Sync byte error at offset " << i << std::endl;
+					continue;
+				}
+				if (static_cast<unsigned char>(packets[i+1]) & 0x80) {
+					std::cerr << "Transport error indicator set" << std::endl;
+					continue;
+				}
 				int start=0;
 				/*if((((packets[i+3])&0xC0))!=0x00) {
 					std::cerr << "encrypted" << std::endl;	
